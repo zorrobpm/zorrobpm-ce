@@ -404,6 +404,28 @@ public class BoundaryTimerIntegrationTests {
         assertThat(completedAt(instance)).isNotNull();
     }
 
+    @Test
+    void explicitCancellationPreservesCompletedTasksAndCancelsOpenOnes() {
+        UUID instance = start("boundary/multi-instance.bpmn", json("items", "[1,2,3]"));
+        ActivityEntity scope = scope(instance, "review");
+        List<ActivityEntity> tasks = children(scope.getId());
+        completeUserTask(tasks.get(0).getId());
+
+        inTx(() -> runtimeService.cancelProcessInstance(instance, tasks.get(1).getId()));
+        inTx(() -> runtimeService.cancelProcessInstance(instance, null));
+
+        assertThat(userTaskRepository.findById(tasks.get(0).getId()).orElseThrow().getCompletedAt()).isNotNull();
+        assertThat(userTaskRepository.findById(tasks.get(0).getId()).orElseThrow().getCanceledAt()).isNull();
+        for (ActivityEntity task : tasks.subList(1, tasks.size())) {
+            assertThat(userTaskRepository.findById(task.getId()).orElseThrow().getCanceledAt()).isNotNull();
+            assertThatThrownBy(() -> completeUserTask(task.getId())).isInstanceOf(TaskNotActiveException.class);
+        }
+        assertThat(timers(scope.getId())).allSatisfy(timer -> assertThat(timer.getStatus()).isEqualTo(TimerStatus.CANCELED));
+        assertThat(activities(instance, "done")).isEmpty();
+        assertThat(activities(instance, "timedOut")).isEmpty();
+        assertThat(completedAt(instance)).isNotNull();
+    }
+
     // ---------------------------------------------------------------- non-interrupting
 
     @Test

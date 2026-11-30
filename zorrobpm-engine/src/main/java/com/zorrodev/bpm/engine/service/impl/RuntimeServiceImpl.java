@@ -54,6 +54,11 @@ public class RuntimeServiceImpl implements RuntimeService {
     }
 
     @Override
+    public void cancelProcessInstance(UUID processInstanceId, UUID expectedUserTaskId) {
+        activityService.cancelProcessInstance(processInstanceId, expectedUserTaskId);
+    }
+
+    @Override
     public IdDTO completeServiceTask(UUID id, List<ProcessVariable> variables) {
         activityService.completeServiceTask(id, variables);
         IdDTO result = new IdDTO();

@@ -2,6 +2,7 @@ package com.zorrodev.bpm.rest.resource;
 
 import com.zorrodev.bpm.contract.RuntimeContract;
 import com.zorrodev.bpm.contract.dto.BpmnErrorOutcomeDTO;
+import com.zorrodev.bpm.contract.dto.CancelProcessInstanceDTO;
 import com.zorrodev.bpm.contract.dto.ClaimTaskDTO;
 import com.zorrodev.bpm.contract.dto.CompleteTaskDTO;
 import com.zorrodev.bpm.contract.dto.FailServiceTaskDTO;
@@ -37,6 +38,12 @@ public class RuntimeResource implements RuntimeContract {
     @Override
     public IdDTO startProcessInstance(@RequestBody StartProcessInstanceDTO dto) {
         return Optional.ofNullable(runtimeService.startProcessInstance(dto)).map(this::toDTO).orElseThrow();
+    }
+
+    @Transactional
+    @Override
+    public void cancelProcessInstance(@PathVariable UUID id, @RequestBody CancelProcessInstanceDTO dto) {
+        runtimeService.cancelProcessInstance(id, dto.expectedUserTaskId());
     }
 
     @Transactional

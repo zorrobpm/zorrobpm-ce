@@ -1062,8 +1062,41 @@ public class ActivityServiceImpl implements ActivityService {
         log.info("{}/{}: Interrupted {}: {}/{}", host.getProcessInstanceId(), host.getToken(), host.getType(), hostId, host.getBpmnElementId());
     }
 
+    @Override
+    public void cancelProcessInstance(UUID processInstanceId, UUID expectedUserTaskId) {
+        // Take the same lock as task completion, before locking the instance row.
+        Activity scope = expectedUserTaskId == null ? null : dbService.findParentActivityId(expectedUserTaskId)
+            .map(dbService::getActivityForUpdate)
+            .filter(activity -> processInstanceId.equals(activity.getProcessInstanceId()))
+            .orElse(null);
+
+        ProcessInstance instance = dbService.getProcessInstanceForUpdate(processInstanceId);
+        if (instance.getCompletedAt() != null && dbService.getVariables(processInstanceId).stream()
+                .anyMatch(variable -> "_canceledAtUserTask".equals(variable.getName()))) {
+            return;
+        }
+
+        if (scope == null || scope.getCompletedAt() != null || instance.getCompletedAt() != null
+                || instance.getParentActivityId() != null
+                || scope.getType() != BpmnElementType.USER_TASK || scope.getParentActivityId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The expected signing task group is not active");
+        }
+        List<Activity> open = dbService.findOpenActivities(processInstanceId);
+        if (open.stream().anyMatch(activity -> !scope.getId().equals(activity.getId())
+                && !scope.getId().equals(activity.getParentActivityId()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Other process activities are active");
+        }
+
+        ProcessVariable marker = new ProcessVariable();
+        marker.setName("_canceledAtUserTask");
+        marker.setType(ProcessVariableType.UUID);
+        marker.setValue(expectedUserTaskId.toString());
+        dbService.setVariables(processInstanceId, List.of(marker));
+        terminateProcessInstance(processInstanceId);
+    }
+
     /**
-     * Ends a child instance of an interrupted call activity, recursively; it does not continue its parent.
+     * Ends a process instance and its active tasks without executing any outgoing transitions.
      */
     private void terminateProcessInstance(UUID processInstanceId) {
         for (Activity activity : dbService.findOpenActivities(processInstanceId)) {

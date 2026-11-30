@@ -16,6 +16,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,6 +39,19 @@ class TaskCompletionResourceIntegrationTests {
 
     @MockitoBean
     private RuntimeService runtimeService;
+
+    @Test
+    void cancelProcessForwardsTheExpectedTask() throws Exception {
+        UUID instance = UUID.randomUUID();
+        UUID task = UUID.randomUUID();
+
+        mockMvc.perform(post("/process-instances/{id}/cancel", instance)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedUserTaskId\":\"" + task + "\"}"))
+            .andExpect(status().isOk());
+
+        verify(runtimeService).cancelProcessInstance(instance, task);
+    }
 
     @Test
     void completingCanceledUserTaskIsConflict() throws Exception {

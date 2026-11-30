@@ -11,6 +11,8 @@ import java.util.UUID;
 
 public interface ActivityService {
 
+    void cancelProcessInstance(UUID processInstanceId, UUID expectedUserTaskId);
+
     void execute(UUID processInstanceId, UUID tokenId, String bpmnElementId);
 
     void completeServiceTask(UUID activityId, List<ProcessVariable> variables);
