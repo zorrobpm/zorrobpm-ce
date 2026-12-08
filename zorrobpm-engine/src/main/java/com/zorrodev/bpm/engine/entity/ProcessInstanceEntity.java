@@ -20,4 +20,5 @@ public class ProcessInstanceEntity {
     private Instant startedAt;
     private Instant completedAt;
     private UUID parentActivityId;
+    private UUID canceledAtUserTaskId;
 }

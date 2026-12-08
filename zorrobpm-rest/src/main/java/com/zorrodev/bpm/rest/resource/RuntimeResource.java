@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,7 +44,14 @@ public class RuntimeResource implements RuntimeContract {
     @Transactional
     @Override
     public void cancelProcessInstance(@PathVariable UUID id, @RequestBody CancelProcessInstanceDTO dto) {
-        runtimeService.cancelProcessInstance(id, dto.expectedUserTaskId());
+        if (dto.expectedUserTaskId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "expectedUserTaskId is required");
+        }
+        try {
+            runtimeService.cancelProcessInstance(id, dto.expectedUserTaskId());
+        } catch (NoSuchElementException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Process instance or user task not found", e);
+        }
     }
 
     @Transactional

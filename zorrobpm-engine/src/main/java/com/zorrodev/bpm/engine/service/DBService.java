@@ -83,6 +83,10 @@ public interface DBService {
 
     void completeProcessInstance(UUID processInstanceId);
 
+    void recordProcessCancellation(UUID processInstanceId, UUID userTaskId);
+
+    boolean wasCanceledAtUserTask(UUID processInstanceId, UUID userTaskId);
+
     UUID createIncident(UUID activityId, ErrorReport error);
 
     Incident getIncident(UUID incidentId);

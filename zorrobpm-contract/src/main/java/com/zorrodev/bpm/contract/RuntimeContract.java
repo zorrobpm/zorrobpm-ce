@@ -21,6 +21,11 @@ public interface RuntimeContract {
     @PostExchange("/process-instances")
     IdDTO startProcessInstance(@RequestBody StartProcessInstanceDTO dto);
 
+    /**
+     * Stops a root process whose only active step is the multi-instance group containing the
+     * expected open user task. Completed work is preserved. Retrying with the same task ID succeeds
+     * after cancellation; a task or process that has otherwise moved on causes a conflict.
+     */
     @PostExchange("/process-instances/{id}/cancel")
     void cancelProcessInstance(@PathVariable UUID id, @RequestBody CancelProcessInstanceDTO dto);
 

@@ -54,6 +54,14 @@ class TaskCompletionResourceIntegrationTests {
     }
 
     @Test
+    void cancelProcessRequiresAnExpectedTask() throws Exception {
+        mockMvc.perform(post("/process-instances/{id}/cancel", UUID.randomUUID())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void completingCanceledUserTaskIsConflict() throws Exception {
         UUID id = UUID.randomUUID();
         when(runtimeService.completeUserTask(eq(id), any())).thenThrow(new TaskNotActiveException("User task " + id + " is not active: TERMINATED"));
