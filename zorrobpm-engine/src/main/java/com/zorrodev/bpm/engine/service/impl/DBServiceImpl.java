@@ -440,6 +440,16 @@ public class DBServiceImpl implements DBService {
     }
 
     @Override
+    public void recordProcessCancellation(UUID processInstanceId, UUID userTaskId) {
+        processInstanceRepository.setCanceledAtUserTask(processInstanceId, userTaskId, Instant.now());
+    }
+
+    @Override
+    public boolean wasCanceledAtUserTask(UUID processInstanceId, UUID userTaskId) {
+        return processInstanceRepository.existsByIdAndCanceledAtUserTaskId(processInstanceId, userTaskId);
+    }
+
+    @Override
     public UUID createIncident(UUID activityId, ErrorReport error) {
         ActivityEntity activityEntity = activityRepository.findById(activityId).orElseThrow();
         UUID id = UUID.randomUUID();

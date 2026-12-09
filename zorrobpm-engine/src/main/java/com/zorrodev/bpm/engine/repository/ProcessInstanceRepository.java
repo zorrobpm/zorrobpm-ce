@@ -59,4 +59,14 @@ public interface ProcessInstanceRepository extends JpaRepository<ProcessInstance
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE ProcessInstanceEntity pi SET pi.completedAt = :completedAt WHERE pi.id = :id")
     void setCompletedAt(UUID id, Instant completedAt);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        UPDATE ProcessInstanceEntity pi
+        SET pi.completedAt = :completedAt, pi.canceledAtUserTaskId = :userTaskId
+        WHERE pi.id = :id
+        """)
+    void setCanceledAtUserTask(UUID id, UUID userTaskId, Instant completedAt);
+
+    boolean existsByIdAndCanceledAtUserTaskId(UUID id, UUID userTaskId);
 }

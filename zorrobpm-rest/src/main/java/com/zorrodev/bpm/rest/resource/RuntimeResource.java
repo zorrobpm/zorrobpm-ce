@@ -2,6 +2,7 @@ package com.zorrodev.bpm.rest.resource;
 
 import com.zorrodev.bpm.contract.RuntimeContract;
 import com.zorrodev.bpm.contract.dto.BpmnErrorOutcomeDTO;
+import com.zorrodev.bpm.contract.dto.CancelProcessInstanceDTO;
 import com.zorrodev.bpm.contract.dto.ClaimTaskDTO;
 import com.zorrodev.bpm.contract.dto.CompleteTaskDTO;
 import com.zorrodev.bpm.contract.dto.FailServiceTaskDTO;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,6 +39,19 @@ public class RuntimeResource implements RuntimeContract {
     @Override
     public IdDTO startProcessInstance(@RequestBody StartProcessInstanceDTO dto) {
         return Optional.ofNullable(runtimeService.startProcessInstance(dto)).map(this::toDTO).orElseThrow();
+    }
+
+    @Transactional
+    @Override
+    public void cancelProcessInstance(@PathVariable UUID id, @RequestBody CancelProcessInstanceDTO dto) {
+        if (dto.expectedUserTaskId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "expectedUserTaskId is required");
+        }
+        try {
+            runtimeService.cancelProcessInstance(id, dto.expectedUserTaskId());
+        } catch (NoSuchElementException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Process instance or user task not found", e);
+        }
     }
 
     @Transactional

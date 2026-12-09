@@ -1,6 +1,7 @@
 package com.zorrodev.bpm.contract;
 
 import com.zorrodev.bpm.contract.dto.BpmnErrorOutcomeDTO;
+import com.zorrodev.bpm.contract.dto.CancelProcessInstanceDTO;
 import com.zorrodev.bpm.contract.dto.ClaimTaskDTO;
 import com.zorrodev.bpm.contract.dto.CompleteTaskDTO;
 import com.zorrodev.bpm.contract.dto.FailServiceTaskDTO;
@@ -19,6 +20,14 @@ public interface RuntimeContract {
 
     @PostExchange("/process-instances")
     IdDTO startProcessInstance(@RequestBody StartProcessInstanceDTO dto);
+
+    /**
+     * Stops a root process whose only active step is the multi-instance group containing the
+     * expected open user task. Completed work is preserved. Retrying with the same task ID succeeds
+     * after cancellation; a task or process that has otherwise moved on causes a conflict.
+     */
+    @PostExchange("/process-instances/{id}/cancel")
+    void cancelProcessInstance(@PathVariable UUID id, @RequestBody CancelProcessInstanceDTO dto);
 
     @PostExchange("/service-tasks/{id}/complete")
     IdDTO completeServiceTask(@PathVariable UUID id, @RequestBody CompleteTaskDTO dto);

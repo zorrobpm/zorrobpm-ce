@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - logicalFilePath: 20261208-035
+  - changeSet:
+      id: 20261208-035
+      author: zorrodev
+      changes:
+        - addColumn:
+            tableName: process_instances
+            columns:
+              - column:
+                  name: canceled_at_user_task_id
+                  type: uuid

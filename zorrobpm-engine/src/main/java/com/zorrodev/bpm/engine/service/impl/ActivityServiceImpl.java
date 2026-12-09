@@ -1062,6 +1062,40 @@ public class ActivityServiceImpl implements ActivityService {
         log.info("{}/{}: Interrupted {}: {}/{}", host.getProcessInstanceId(), host.getToken(), host.getType(), hostId, host.getBpmnElementId());
     }
 
+    @Override
+    public void cancelProcessInstance(UUID processInstanceId, UUID expectedUserTaskId) {
+        // Take the same lock as task completion, before locking the instance row.
+        Activity scope = dbService.findParentActivityId(expectedUserTaskId)
+            .map(dbService::getActivityForUpdate)
+            .filter(activity -> processInstanceId.equals(activity.getProcessInstanceId()))
+            .orElse(null);
+
+        ProcessInstance instance = dbService.getProcessInstanceForUpdate(processInstanceId);
+        if (instance.getCompletedAt() != null && dbService.wasCanceledAtUserTask(processInstanceId, expectedUserTaskId)) {
+            return;
+        }
+
+        if (scope == null || scope.getCompletedAt() != null || instance.getCompletedAt() != null
+                || instance.getParentActivityId() != null
+                || scope.getType() != BpmnElementType.USER_TASK || scope.getLoopTotal() == null
+                || scope.getParentActivityId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The expected multi-instance user task is not active");
+        }
+        List<Activity> open = dbService.findOpenActivities(processInstanceId);
+        if (open.stream().noneMatch(activity -> expectedUserTaskId.equals(activity.getId())
+                && scope.getId().equals(activity.getParentActivityId()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The expected user task is not active");
+        }
+        if (open.stream().anyMatch(activity -> !scope.getId().equals(activity.getId())
+                && !scope.getId().equals(activity.getParentActivityId()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Other process activities are active");
+        }
+
+        interruptHost(scope);
+        dbService.recordProcessCancellation(processInstanceId, expectedUserTaskId);
+        log.info("{}/{}: Canceled process instance at user task {}", processInstanceId, scope.getToken(), expectedUserTaskId);
+    }
+
     /**
      * Ends a child instance of an interrupted call activity, recursively; it does not continue its parent.
      */

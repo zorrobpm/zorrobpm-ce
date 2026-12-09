@@ -13,6 +13,8 @@ import java.util.UUID;
 
 public interface RuntimeService {
 
+    void cancelProcessInstance(UUID processInstanceId, UUID expectedUserTaskId);
+
     IdDTO startProcessInstance(StartProcessInstanceDTO dto);
 
     IdDTO startProcessInstance(UUID parentProcessInstanceId, StartProcessInstanceDTO dto);

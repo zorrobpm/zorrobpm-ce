@@ -33,9 +33,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -402,6 +404,38 @@ public class BoundaryTimerIntegrationTests {
         assertThat(single(activities(instance, "timedOut")).getStatus()).isEqualTo(ActivityStatus.COMPLETED);
         assertThat(activities(instance, "done")).isEmpty();
         assertThat(completedAt(instance)).isNotNull();
+    }
+
+    @Test
+    void explicitCancellationPreservesCompletedTasksAndCancelsOpenOnes() {
+        UUID instance = start("boundary/multi-instance.bpmn", json("items", "[1,2,3]"));
+        ActivityEntity scope = scope(instance, "review");
+        List<ActivityEntity> tasks = children(scope.getId());
+        completeUserTask(tasks.get(0).getId());
+
+        assertThatThrownBy(() -> inTx(() -> runtimeService.cancelProcessInstance(instance, tasks.get(0).getId())))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        assertThat(completedAt(instance)).isNull();
+
+        inTx(() -> runtimeService.cancelProcessInstance(instance, tasks.get(1).getId()));
+        Instant canceledAt = completedAt(instance);
+        inTx(() -> runtimeService.cancelProcessInstance(instance, tasks.get(1).getId()));
+        assertThat(completedAt(instance)).isEqualTo(canceledAt);
+        assertThatThrownBy(() -> inTx(() -> runtimeService.cancelProcessInstance(instance, tasks.get(2).getId())))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+
+        assertThat(userTaskRepository.findById(tasks.get(0).getId()).orElseThrow().getCompletedAt()).isNotNull();
+        assertThat(userTaskRepository.findById(tasks.get(0).getId()).orElseThrow().getCanceledAt()).isNull();
+        for (ActivityEntity task : tasks.subList(1, tasks.size())) {
+            assertThat(userTaskRepository.findById(task.getId()).orElseThrow().getCanceledAt()).isNotNull();
+            assertThatThrownBy(() -> completeUserTask(task.getId())).isInstanceOf(TaskNotActiveException.class);
+        }
+        assertThat(timers(scope.getId())).allSatisfy(timer -> assertThat(timer.getStatus()).isEqualTo(TimerStatus.CANCELED));
+        assertThat(activities(instance, "done")).isEmpty();
+        assertThat(activities(instance, "timedOut")).isEmpty();
+        assertThat(canceledAt).isNotNull();
     }
 
     // ---------------------------------------------------------------- non-interrupting
